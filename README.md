@@ -258,6 +258,7 @@ All settings are environment variables (`.env` locally; real environment variabl
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Email verification, password reset, notifications. Without them, new accounts start verified. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | “Continue with Google” (button hidden otherwise) |
 | `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID` | SMS via Africa's Talking (`AT_USERNAME=sandbox` for testing) |
+| `TRUSTED_PROXIES` | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` / `X-Forwarded-Proto` are believed. Unset: `REMOTE_ADDR` only. Set in `docker-compose.prod.yml` for Caddy |
 | `DEMO_MODE=1` | Public demo: shows the demo logins on the landing and login pages, locks their password, never sends real email or SMS (even if `SMTP_*`/`AT_*` are set) and auto-verifies new registrations |
 
 ---
@@ -278,7 +279,7 @@ php tools/explain_demo.php   # regenerate docs/EXPLAIN.md
 
 ### Security
 
-Uploads are stored under a random name with the extension taken from the detected MIME type (the original code kept the client's extension, allowing remote code execution), and `uploads/.htaccess` disables script execution. Other measures: prepared statements throughout, CSRF tokens on every form (including logout), `HttpOnly`/`SameSite` session cookies with id regeneration on login, login rate limiting per account and per IP, hashed one-time tokens, server-side role checks on every page, refusal of unverified Google emails, and baseline security headers.
+Uploads are stored under a random name with the extension taken from the detected MIME type (the original code kept the client's extension, allowing remote code execution), and `uploads/.htaccess` disables script execution. Other measures: prepared statements throughout, CSRF tokens on every form (including logout), `HttpOnly`/`SameSite` session cookies with id regeneration on login, login rate limiting per account and per IP, hashed one-time tokens, server-side role checks on every page, refusal of unverified Google emails, baseline security headers, and the real client address behind the Caddy proxy (`TRUSTED_PROXIES`) for rate limits and the activity log. The threat model, OWASP Top 10 mapping and the history of the fixes are in [docs/SECURITY_CASE_STUDY.md](docs/SECURITY_CASE_STUDY.md).
 
 ---
 

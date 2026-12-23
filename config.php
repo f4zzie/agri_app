@@ -227,13 +227,21 @@ function csrf_verify(): void
 }
 
 // ---------------------------------------------------------------------------
+// client_ip() – the real client address, also behind the Caddy proxy
+// ---------------------------------------------------------------------------
+function client_ip(): string
+{
+    return App\ClientIp::resolve($_SERVER, $_ENV['TRUSTED_PROXIES'] ?? '');
+}
+
+// ---------------------------------------------------------------------------
 // 7. log_activity() – insert a record into activity_log
 // ---------------------------------------------------------------------------
 function log_activity(int $user_id, string $action, string $details = ''): void
 {
     try {
         $db = getDB();
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $ip = client_ip();
 
         $stmt = $db->prepare(
             'INSERT INTO activity_log (user_id, action, details, ip_address)
@@ -381,7 +389,8 @@ foreach (getenv() as $envKey => $envValue) {
 }
 
 if (PHP_SAPI !== 'cli') {
-    $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    // X-Forwarded-Proto counts only when the request came through a trusted proxy.
+    $https = App\ClientIp::isHttps($_SERVER, $_ENV['TRUSTED_PROXIES'] ?? '');
 
     // Baseline security headers for every page
     header('X-Content-Type-Options: nosniff');

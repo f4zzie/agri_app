@@ -30,7 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = t('err_login_required');
     } else {
         $db = getDB();
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        // Behind Caddy, REMOTE_ADDR is the proxy for every visitor, which would
+        // make the per-IP limit one shared limit for the whole site.
+        $ip = client_ip();
 
         $stmt = $db->prepare(
             'SELECT
