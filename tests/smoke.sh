@@ -34,9 +34,11 @@ post() { # jar url data... -> prints redirect target
   printf 'POST %-40s %s\n' "$url" "${out##*$'\n'}"
 }
 
-for who in farmer buyer; do
+# farmer2 is a second farmer who must never be able to touch farmer's listing.
+for who in farmer buyer farmer2; do
+  role=${who%2}
   T=$(tok $who register.php)
-  post $who register.php -d "csrf_token=$T&role=$who&name=Smoke+$who&email=$who$RUN@smoke.test&phone=0712345678&county=32&password=secret123&confirm_password=secret123"
+  post $who register.php -d "csrf_token=$T&role=$role&name=Smoke+$who&email=$who$RUN@smoke.test&phone=0712345678&county=32&password=secret123&confirm_password=secret123"
   T=$(tok $who login.php)
   post $who login.php -d "csrf_token=$T&email=$who$RUN@smoke.test&password=secret123"
 done
@@ -90,11 +92,30 @@ fi
 check farmer my_inquiries.php 200
 check farmer "dashboard.php" 200
 
-# Access control: buyer must not edit farmer's crop
-curl -s -b "$D/buyer" -o /dev/null -w "buyer edit_crop -> %{http_code} %{redirect_url}\n" "$B/edit_crop.php?id=$CROP"
+# Access control: nobody but the owner may open, change or delete a listing.
+# Each refusal is a 302 away from the form; the listing must survive all of them.
+for who in buyer farmer2; do
+  code=$(curl -s -b "$D/$who" -o "$D/denied.html" -w '%{http_code}' "$B/edit_crop.php?id=$CROP")
+  if [[ $code != 302 ]] || grep -q "Smoke Maize $RUN" "$D/denied.html"; then
+    echo "OWNERSHIP: $who opened farmer's edit_crop ($code)"; FAIL=1
+  else
+    echo "OWNERSHIP: $who edit_crop refused ($code)"
+  fi
+done
+T=$(tok farmer2 dashboard.php)
+post farmer2 "edit_crop.php?id=$CROP" -F csrf_token=$T -F name="Hijacked $RUN" -F category=1 -F price=1 -F unit=kg -F quantity=1 \
+     -F status=available -F growth_stage=growing
+T=$(tok farmer2 dashboard.php)
+post farmer2 delete_crop.php -d "csrf_token=$T&crop_id=$CROP"
+owner_view=$(curl -s -b "$D/farmer" "$B/edit_crop.php?id=$CROP")
+if grep -q "Smoke Maize $RUN" <<<"$owner_view" && ! grep -q "Hijacked $RUN" <<<"$owner_view"; then
+  echo "OWNERSHIP: listing unchanged after another farmer's edit and delete"
+else
+  echo "OWNERSHIP: another farmer changed or deleted farmer's listing"; FAIL=1
+fi
 T=$(tok farmer dashboard.php)
 post farmer delete_crop.php -d "csrf_token=$T&crop_id=$CROP"
-for who in farmer buyer; do T=$(tok $who dashboard.php); post $who logout.php -d "csrf_token=$T"; done
+for who in farmer buyer farmer2; do T=$(tok $who dashboard.php); post $who logout.php -d "csrf_token=$T"; done
 code=$(curl -s -b "$D/farmer" -o /dev/null -w '%{http_code}' "$B/dashboard.php"); [[ $code == 302 ]] || { echo "still logged in after logout ($code)"; FAIL=1; }
 
 rm -rf "$D"

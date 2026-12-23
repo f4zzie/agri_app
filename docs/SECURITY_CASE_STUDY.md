@@ -35,14 +35,14 @@ flowchart LR
 
 | Category | In AgriTrack | Status |
 |---|---|---|
-| A01 Broken Access Control | Ownership checks in SQL, `require_role()`, inquiry participant check (`App\Inquiries`) | Controlled; thread access is tested (`DatabaseTest::testOnlyTheTwoPartiesCanReadAThread`, `TokenInquiriesMigratorTest`); crop ownership is enforced in SQL but has no test yet |
-| A02 Cryptographic Failures | `password_hash`, SHA-256 token hashes, HTTPS through Caddy | Controlled; HSTS is not sent yet |
+| A01 Broken Access Control | Ownership checks in SQL, `require_role()`, inquiry participant check (`App\Inquiries`) | Controlled; thread access is tested (`DatabaseTest::testOnlyTheTwoPartiesCanReadAThread`, `TokenInquiriesMigratorTest`); crop ownership is tested end to end in `tests/smoke.sh` |
+| A02 Cryptographic Failures | `password_hash`, SHA-256 token hashes, HTTPS through Caddy | Controlled; Caddy sends HSTS |
 | A03 Injection | Prepared statements; `e()` output encoding | Controlled; Semgrep `echoed-request` hits reviewed: integers cast with `(int)` or escaped |
 | A04 Insecure Design | Upload design, token lifecycle, rate limits per account and per IP | Controlled; see the findings below |
 | A05 Security Misconfiguration | Security headers, script execution off in uploads, database not published | Partly; no Content-Security-Policy yet |
-| A06 Vulnerable and Outdated Components | Composer lock file, Dependabot not configured | Open: add `composer audit` to CI |
+| A06 Vulnerable and Outdated Components | Composer lock file, `composer audit` in CI, Dependabot | Controlled; PHPMailer and masterminds/html5 upgraded past their advisories |
 | A07 Identification and Authentication Failures | Rate limits, session regeneration, verified email required, unverified Google emails refused | Controlled |
-| A08 Software and Data Integrity Failures | Versioned migrations; CI actions use version tags | Partly; pin actions to commit SHAs |
+| A08 Software and Data Integrity Failures | Versioned migrations; CI actions pinned to commit SHAs | Controlled |
 | A09 Security Logging and Monitoring Failures | `activity_log` with the client address | Controlled after the proxy fix below |
 | A10 Server-Side Request Forgery | No feature fetches URLs supplied by users | Not applicable |
 
@@ -71,9 +71,8 @@ In production PHP sees Caddy's address as `REMOTE_ADDR` for every request. The p
 ## Still open
 
 - No Content-Security-Policy: inline scripts and CDN assets need to be inventoried first.
-- No `Strict-Transport-Security` header from Caddy.
-- `composer audit` and Dependabot are not in CI; GitHub Actions are pinned to tags, not commit SHAs.
-- No automated test covers crop ownership in `edit_crop.php` and `delete_crop.php`.
+- The PHP base image is pinned to a version tag (`php:8.3.36-apache`), not a digest.
+- No automated test covers the login limits.
 - Login failures reveal timing differences between existing and unknown accounts; registration already reveals whether an email is taken, so this is low impact.
 
 ## How to check
