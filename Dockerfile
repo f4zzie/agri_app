@@ -11,7 +11,7 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
 # ---- 2. Runtime ----
 # Pinned to a release with the PHP2Shell fixes (CVE-2026-109618/109619, mod_php RCE).
 # Bump deliberately; never go below 8.3.36.
-FROM php:8.3.36-apache
+FROM php:8.6.1-apache
 
 # pdo_mysql for the app; gd improves Dompdf image support
 RUN apt-get update \
