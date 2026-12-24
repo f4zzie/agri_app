@@ -2,7 +2,7 @@
 # AgriTrack – PHP 8.3 + Apache image. Build: docker compose up --build
 
 # ---- 1. Composer dependencies (no dev tools in the runtime image) ----
-FROM composer:2.8 AS vendor
+FROM composer:2.11 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist \
