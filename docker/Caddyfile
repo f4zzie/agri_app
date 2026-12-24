@@ -9,6 +9,10 @@
 {$DOMAIN} {
     encode zstd gzip
 
+    # Browsers that have seen this site over HTTPS refuse plain HTTP for a year.
+    # No includeSubDomains or preload: other subdomains may not be on HTTPS.
+    header Strict-Transport-Security "max-age=31536000"
+
     # --- Block obvious bad bots ---
     # Returns 403 for requests whose User-Agent looks like a crawler/scraper
     # but is not one of the known-good bots (Googlebot, Bingbot, etc.).

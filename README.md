@@ -23,9 +23,11 @@ A normalised schema evolved through versioned migrations, with CHECK constraints
 - [Background](#background)
 - [Features](#features)
 - [Screenshots](#screenshots)
+- [Architecture](#architecture)
 - [Database design](#database-design)
 - [Getting started](#getting-started)
 - [Testing and quality](#testing-and-quality)
+- [Security](#security)
 - [Project structure](#project-structure)
 - [Limitations and roadmap](#limitations-and-roadmap)
 
@@ -70,6 +72,23 @@ AgriTrack started as a group project for a university Database Systems course. T
 | ![Dashboard in Kiswahili](docs/screenshots/dashboard-farmer-sw.png) | <img src="docs/screenshots/mobile-marketplace.png" alt="Mobile marketplace" width="260"> |
 
 More: [landing page](docs/screenshots/landing.png) · [buyer dashboard](docs/screenshots/dashboard-buyer.png) · [listing form](docs/screenshots/add-product.png) · [farmer profile](docs/screenshots/farmer-profile.png)
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    F[Farmer] & Bu[Business buyer] -- HTTPS --> C["Caddy<br/>TLS, HSTS"]
+    C -- "private Docker network" --> A["PHP 8 app on Apache<br/>public/*.php pages, src/ classes"]
+    A -- PDO --> DB[("MariaDB<br/>migrations, views, triggers")]
+    A --> U["uploads/<br/>images only"]
+    A -. optional .-> G[Google sign-in]
+    A -. optional .-> N["SMTP email<br/>Africa's Talking SMS"]
+    F -. "offline listing draft" .-> SW["Service worker (PWA)"]
+```
+
+Each page in `public/` loads `config.php` (environment, session, CSRF, headers) and, when it needs a signed-in user, `includes/auth_check.php`. Logic that needs testing lives in `src/` (`CropInput`, `Upload`, `Token`, `Inquiries`, `ClientIp`). In production only Caddy publishes ports; the app and the database talk on the Docker network (`docker-compose.prod.yml`).
 
 ---
 
@@ -266,7 +285,7 @@ All settings are environment variables (`.env` locally; real environment variabl
 ## Testing and quality
 
 ```bash
-composer test        # PHPUnit: 54 unit + 12 integration tests (integration needs a DB server)
+composer test        # PHPUnit: 65 unit + 12 integration tests (integration needs a DB server)
 composer analyse     # PHPStan, level 5
 composer lint        # php -l on every file
 tests/smoke.sh       # end-to-end over HTTP against a running server (see the script header)
@@ -275,11 +294,15 @@ php tools/explain_demo.php   # regenerate docs/EXPLAIN.md
 
 - **Unit tests** cover upload validation (including the original `shell.php`-as-GIF exploit), listing validation, CSRF, translations (Kiswahili must have exactly the English keys and matching placeholders), Kenyan phone normalisation, SMS request building, token hashing and the inquiry status rules.
 - **Integration tests** run every migration on a throwaway `agri_app_test` database and check the CHECK constraints, triggers, views, cascades, transaction rollback and thread access control.
-- **CI** (GitHub Actions) runs lint on PHP 8.1 and 8.3, PHPStan, PHPUnit against MariaDB 11.4, migrations + seed from an empty database, and the HTTP smoke test.
+- **CI** (GitHub Actions) runs lint on PHP 8.1 and 8.3, PHPStan, `composer audit` (fails on any known advisory), PHPUnit against MariaDB 11.4, migrations + seed from an empty database, and the HTTP smoke test, which also checks that neither a buyer nor a second farmer can open, change or delete someone else's listing. Actions are pinned to commit SHAs and Dependabot proposes updates weekly.
 
 ### Security
 
-Uploads are stored under a random name with the extension taken from the detected MIME type (the original code kept the client's extension, allowing remote code execution), and `uploads/.htaccess` disables script execution. Other measures: prepared statements throughout, CSRF tokens on every form (including logout), `HttpOnly`/`SameSite` session cookies with id regeneration on login, login rate limiting per account and per IP, hashed one-time tokens, server-side role checks on every page, refusal of unverified Google emails, baseline security headers, and the real client address behind the Caddy proxy (`TRUSTED_PROXIES`) for rate limits and the activity log. The threat model, OWASP Top 10 mapping and the history of the fixes are in [docs/SECURITY_CASE_STUDY.md](docs/SECURITY_CASE_STUDY.md).
+Uploads are stored under a random name with the extension taken from the detected MIME type (the original code kept the client's extension, allowing remote code execution), and `uploads/.htaccess` disables script execution. Other measures: prepared statements throughout, CSRF tokens on every form (including logout), `HttpOnly`/`SameSite` session cookies with id regeneration on login, login rate limiting per account and per IP, hashed one-time tokens, server-side role checks on every page, refusal of unverified Google emails, baseline security headers with HSTS over HTTPS, and the real client address behind the Caddy proxy (`TRUSTED_PROXIES`) for rate limits and the activity log. More detail:
+
+- [Threat model](docs/security/threat-model.md): trust boundaries, actors, assets and STRIDE threats.
+- [Security controls](docs/security/security-controls.md): each control with the code that enforces it, the test that checks it, and the OWASP Top 10 mapping.
+- [Security case study](docs/SECURITY_CASE_STUDY.md): what was found, how it was fixed and what is still open.
 
 ---
 
