@@ -2,7 +2,7 @@
 
 # 🌿 AgriTrack — a farmer-to-business marketplace for Kenya
 
-[![CI](https://github.com/f4zzie/agri_app/actions/workflows/ci.yml/badge.svg)](https://github.com/f4zzie/agri_app/actions/workflows/ci.yml)
+[![CI](https://github.com/f4zzie/agritrack/actions/workflows/ci.yml/badge.svg)](https://github.com/f4zzie/agritrack/actions/workflows/ci.yml)
 ![PHP 8.1+](https://img.shields.io/badge/PHP-8.1%2B-777bb4)
 ![MariaDB](https://img.shields.io/badge/MariaDB-10.6%2B-003545)
 ![English | Kiswahili](https://img.shields.io/badge/UI-English%20%7C%20Kiswahili-198754)
@@ -237,7 +237,7 @@ A `(role, county_id)` index for the county filter was measured, showed no change
 ### Option 1 — Docker (recommended)
 
 ```bash
-git clone https://github.com/f4zzie/agri_app.git && cd agri_app
+git clone https://github.com/f4zzie/agritrack.git && cd agritrack
 docker compose up --build
 ```
 

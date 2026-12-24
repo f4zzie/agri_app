@@ -45,7 +45,7 @@ Only the Caddy container publishes ports (80 and 443). The app container and the
 ## 3. Clone the repository
 
 ```bash
-git clone https://github.com/f4zzie/agri_app.git
+git clone https://github.com/f4zzie/agritrack.git agri_app   # later steps use this folder name
 cd agri_app
 ```
 
